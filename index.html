@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система доступа</title>
+    <style>
+        :root {
+            --bg-color: #0a192f;
+            --text-color: #00d4ff;
+            --transition-speed: 0.8s;
+            --bezier: cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            color: var(--text-color);
+        }
+
+        /* Плавные переходы между экранами */
+        .screen {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition-speed) var(--bezier);
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(0.9) translateY(20px);
+        }
+
+        .screen.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1) translateY(0);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        /* Инпут для ПИН-кода */
+        input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid var(--text-color);
+            border-radius: 15px;
+            padding: 15px;
+            font-size: 2rem;
+            color: white;
+            text-align: center;
+            width: 200px;
+            outline: none;
+            transition: box-shadow 0.4s ease;
+            letter-spacing: 10px;
+        }
+
+        input:focus {
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+        }
+
+        /* Загрузка */
+        .loader {
+            width: 80px;
+            height: 80px;
+            border: 5px solid rgba(0, 212, 255, 0.1);
+            border-top: 5px solid var(--text-color);
+            border-radius: 50%;
+            animation: spin 1.5s var(--bezier) infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Финальный экран */
+        .success-text {
+            font-size: 3rem;
+            font-weight: bold;
+            background: linear-gradient(45deg, #00d4ff, #00ff87);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.2); }
+        }
+
+        /* Контейнер для шариков */
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="screen active">
+        <h1>Введите ПИН-код</h1>
+        <input type="text" id="pin-input" maxlength="4" placeholder="****" autocomplete="off">
+    </div>
+
+    <div id="loading-screen" class="screen">
+        <div class="loader"></div>
+        <p style="margin-top: 20px;">Взлом системы...</p>
+    </div>
+
+    <div id="success-screen" class="screen">
+        <div class="success-text">Молодец.<br>Ты взломал ПИН-код!</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const CORRECT_PIN = "8290";
+        const pinInput = document.getElementById('pin-input');
+        const loginScreen = document.getElementById('login-screen');
+        const loadingScreen = document.getElementById('loading-screen');
+        const successScreen = document.getElementById('success-screen');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Моментальная проверка без задержек для брутфорса
+        pinInput.addEventListener('input', () => {
+            if (pinInput.value === CORRECT_PIN) {
+                startTransition();
+            }
+        });
+
+        function startTransition() {
+            // Переход к загрузке
+            loginScreen.classList.remove('active');
+            loadingScreen.classList.add('active');
+
+            // Рандомная задержка 3-6 секунд
+            const delay = Math.floor(Math.random() * (6000 - 3000 + 1) + 3000);
+
+            setTimeout(() => {
+                loadingScreen.classList.remove('active');
+                successScreen.classList.add('active');
+                initBalls();
+                animateBalls();
+            }, delay);
+        }
+
+        // --- Анимация шариков ---
+        let balls = [];
+        function initBalls() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            for (let i = 0; i < 50; i++) {
+                balls.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height + Math.random() * 100,
+                    radius: Math.random() * 15 + 5,
+                    color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+                    velocity: Math.random() * 5 + 2,
+                    swing: Math.random() * 3
+                });
+            }
+        }
+
+        function animateBalls() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            balls.forEach(ball => {
+                ball.y -= ball.velocity;
+                ball.x += Math.sin(ball.y / 50) * ball.swing;
+                
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                ctx.fillStyle = ball.color;
+                ctx.fill();
+                ctx.closePath();
+            });
+
+            if (balls.some(b => b.y > -20)) {
+                requestAnimationFrame(animateBalls);
+            }
+        }
+
+        // Автофокус на поле
+        window.onload = () => pinInput.focus();
+    </script>
+</body>
+</html>
